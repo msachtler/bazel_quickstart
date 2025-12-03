@@ -16,7 +16,7 @@ echo "Loading image using oci_load script: $OCI_LOAD_SCRIPT"
 "$OCI_LOAD_SCRIPT"
 
 echo "Starting container ($PLATFORM)..."
-docker run -d --name "$CONTAINER" --platform "$PLATFORM" -e ADDRESS=0.0.0.0:8080 -p 0:8080 "$IMAGE_TAG"
+docker run -d --name "$CONTAINER" --platform "$PLATFORM" -e RUST_LOG=debug -e ADDRESS=0.0.0.0:8080 -p 0:8080 "$IMAGE_TAG"
 
 PORT=$(docker port "$CONTAINER" 8080 | cut -d: -f2)
 echo "Container running on port $PORT"
