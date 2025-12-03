@@ -26,6 +26,38 @@ bazel_dep(
 )
 
 ###############################################################################
+# Container Support
+###############################################################################
+bazel_dep(name = "rules_oci", version = "2.0.0")
+bazel_dep(name = "aspect_bazel_lib", version = "2.7.2")
+
+oci = use_extension("@rules_oci//oci:extensions.bzl", "oci")
+
+# Pull distroless base images for glibc variants (multi-arch support)
+oci.pull(
+    name = "distroless_cc",
+    # Latest multi-arch digest
+    digest = "sha256:3b75fdd33932d16e53a461277becf57c4f815c6cee5f6bc8f52457c095e004c8",
+    image = "gcr.io/distroless/cc-debian12",
+    platforms = [
+        "linux/amd64",
+        "linux/arm64/v8",
+    ],
+)
+
+# Pull distroless static base for musl variants (multi-arch support)
+oci.pull(
+    name = "distroless_static",
+    digest = "sha256:ce46866b3a5170db3b49364900fb3168dc0833dfb46c26da5c77f22abb01d8c3",
+    image = "gcr.io/distroless/static",
+    platforms = [
+        "linux/amd64",
+        "linux/arm64/v8",
+    ],
+)
+use_repo(oci, "distroless_cc", "distroless_cc_linux_amd64", "distroless_cc_linux_arm64_v8", "distroless_static", "distroless_static_linux_amd64", "distroless_static_linux_arm64_v8")
+
+###############################################################################
 # C++ and Cross-compilation Toolchains
 ###############################################################################
 bazel_dep(name = "toolchains_llvm", version = "1.4.0")
@@ -37,7 +69,6 @@ llvm.toolchain(
     llvm_version = "20.1.1",
     # Let toolchains_llvm handle sysroots automatically
 )
-
 use_repo(llvm, "llvm_toolchain")
 use_repo(llvm, "llvm_toolchain_llvm")
 
@@ -64,13 +95,13 @@ RUST_VERSION = "1.86.0"
 rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
 rust.toolchain(
     edition = RUST_EDITION,
-    versions = [RUST_VERSION],
     extra_target_triples = [
         "aarch64-unknown-linux-gnu",
         "aarch64-unknown-linux-musl",
         "x86_64-unknown-linux-gnu",
         "x86_64-unknown-linux-musl",
     ],
+    versions = [RUST_VERSION],
 )
 use_repo(rust, "rust_toolchains")
 
