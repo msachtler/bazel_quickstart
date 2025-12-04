@@ -928,7 +928,7 @@
     "@@rules_oci+//oci:extensions.bzl%oci": {
       "general": {
         "bzlTransitiveDigest": "NIe38iQucAcPKsb2KWchuDwMdMyo/DyVk7vYxu9H134=",
-        "usagesDigest": "2uVurAl/T+OQOcL8FQyVtsLl8wORtQq4GAaIHPzJzuM=",
+        "usagesDigest": "v7k9a+2ISIQrn2x5DmRpgXyeMbE6cxRLHd03iFk+llw=",
         "recordedFileInputs": {},
         "recordedDirentsInputs": {},
         "envVariables": {},
@@ -1010,6 +1010,46 @@
                 "@@platforms//cpu:arm64": "@distroless_static_linux_arm64_v8"
               },
               "bzlmod_repository": "distroless_static",
+              "reproducible": true
+            }
+          },
+          "alpine_linux_amd64": {
+            "repoRuleId": "@@rules_oci+//oci/private:pull.bzl%oci_pull",
+            "attributes": {
+              "scheme": "https",
+              "registry": "index.docker.io",
+              "repository": "library/alpine",
+              "identifier": "sha256:a8560b36e8b8210634f77d9f7f9efd7ffa463e380b75e2e74aff4511df3ef88c",
+              "platform": "linux/amd64",
+              "target_name": "alpine_linux_amd64",
+              "bazel_tags": []
+            }
+          },
+          "alpine_linux_arm64_v8": {
+            "repoRuleId": "@@rules_oci+//oci/private:pull.bzl%oci_pull",
+            "attributes": {
+              "scheme": "https",
+              "registry": "index.docker.io",
+              "repository": "library/alpine",
+              "identifier": "sha256:a8560b36e8b8210634f77d9f7f9efd7ffa463e380b75e2e74aff4511df3ef88c",
+              "platform": "linux/arm64/v8",
+              "target_name": "alpine_linux_arm64_v8",
+              "bazel_tags": []
+            }
+          },
+          "alpine": {
+            "repoRuleId": "@@rules_oci+//oci/private:pull.bzl%oci_alias",
+            "attributes": {
+              "target_name": "alpine",
+              "scheme": "https",
+              "registry": "index.docker.io",
+              "repository": "library/alpine",
+              "identifier": "sha256:a8560b36e8b8210634f77d9f7f9efd7ffa463e380b75e2e74aff4511df3ef88c",
+              "platforms": {
+                "@@platforms//cpu:x86_64": "@alpine_linux_amd64",
+                "@@platforms//cpu:arm64": "@alpine_linux_arm64_v8"
+              },
+              "bzlmod_repository": "alpine",
               "reproducible": true
             }
           },
@@ -1381,7 +1421,10 @@
             "distroless_cc_linux_arm64_v8",
             "distroless_static",
             "distroless_static_linux_amd64",
-            "distroless_static_linux_arm64_v8"
+            "distroless_static_linux_arm64_v8",
+            "alpine",
+            "alpine_linux_amd64",
+            "alpine_linux_arm64_v8"
           ],
           "explicitRootModuleDirectDevDeps": [],
           "useAllRepos": "NO",

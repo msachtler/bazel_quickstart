@@ -44,10 +44,10 @@ oci_image(
     tars = [":demo_server_linux_x86_64"],
 )
 
-# Linux x86_64 with musl (static)
+# Linux x86_64 with musl (Alpine)
 oci_image(
     name = "image_linux_x86_64_musl",
-    base = "@distroless_static_linux_amd64",
+    base = "@alpine_linux_amd64",
     entrypoint = ["/demo_server"],
     exposed_ports = ["8080/tcp"],
     tars = [":demo_server_linux_x86_64_musl"],
@@ -62,10 +62,10 @@ oci_image(
     tars = [":demo_server_linux_aarch64"],
 )
 
-# Linux aarch64 with musl (static)
+# Linux aarch64 with musl (Alpine)
 oci_image(
     name = "image_linux_aarch64_musl",
-    base = "@distroless_static_linux_arm64_v8",
+    base = "@alpine_linux_arm64_v8",
     entrypoint = ["/demo_server"],
     exposed_ports = ["8080/tcp"],
     tars = [":demo_server_linux_aarch64_musl"],
