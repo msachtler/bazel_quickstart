@@ -3,46 +3,14 @@
 load("@aspect_bazel_lib//lib:copy_file.bzl", "copy_file")
 load("@aspect_bazel_lib//lib:tar.bzl", "tar")
 
-# Map of Linux glibc platforms to their dynamic linker paths.
-# This is needed because when cross-compiling from macOS, the LLVM linker
-# doesn't automatically include the PT_INTERP segment, causing binaries to
-# segfault on Linux.
-_DYNAMIC_LINKERS = {
-    "//:linux-x86_64": "/lib64/ld-linux-x86-64.so.2",
-    "//:linux-aarch64": "/lib/ld-linux-aarch64.so.1",
-}
-
 def _platform_transition_impl(settings, attr):
-    """Transition to a specific platform with appropriate linker flags."""
-    # Preserve existing linkopts
-    existing_linkopts = settings.get("//command_line_option:linkopt", [])
-
-    # Check if this is a musl platform (static linking)
-    # The musl toolchain handles static linking automatically, no extra flags needed
-    if "musl" in attr.platform:
-        new_linkopts = existing_linkopts
-    # Add dynamic linker flag for Linux glibc platforms
-    elif attr.platform in _DYNAMIC_LINKERS:
-        linker_path = _DYNAMIC_LINKERS[attr.platform]
-        new_linkopts = existing_linkopts + [
-            "-Wl,--dynamic-linker=" + linker_path,
-        ]
-    else:
-        # For other platforms (darwin, etc.), keep existing linkopts
-        new_linkopts = existing_linkopts
-
-    return {
-        "//command_line_option:platforms": attr.platform,
-        "//command_line_option:linkopt": new_linkopts,
-    }
+    """Transition to a specific platform."""
+    return {"//command_line_option:platforms": attr.platform}
 
 _platform_transition = transition(
     implementation = _platform_transition_impl,
-    inputs = ["//command_line_option:linkopt"],
-    outputs = [
-        "//command_line_option:platforms",
-        "//command_line_option:linkopt",
-    ],
+    inputs = [],
+    outputs = ["//command_line_option:platforms"],
 )
 
 def _platform_binary_impl(ctx):

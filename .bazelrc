@@ -60,10 +60,5 @@ build:linux-aarch64-musl --platforms=//:linux-aarch64-musl
 # macOS aarch64 (Apple Silicon)
 build:darwin-aarch64 --platforms=//:darwin-aarch64
 
-build:static --linkopt=-static
-build:static --linkopt=-no-pie
-build:static --@rules_rust//rust/settings:extra_rustc_flags="-Ctarget-feature=+crt-static"
-
-
 test --test_timeout=10
 test --test_output=streamed
