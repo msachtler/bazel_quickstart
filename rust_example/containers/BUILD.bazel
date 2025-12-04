@@ -1,0 +1,129 @@
+"""Container images for the demo server across different platforms."""
+
+load("@rules_multirun//:defs.bzl", "multirun")
+load("@rules_oci//oci:defs.bzl", "oci_image", "oci_load")
+load(":transitions.bzl", "platform_binary_tar")
+
+package(default_visibility = ["//visibility:public"])
+
+# Create platform-specific binary tars
+platform_binary_tar(
+    name = "demo_server_linux_x86_64",
+    binary = "//rust_example/cmd:demo_server",
+    platform = "//:linux-x86_64",
+)
+
+platform_binary_tar(
+    name = "demo_server_linux_x86_64_musl",
+    binary = "//rust_example/cmd:demo_server",
+    platform = "//:linux-x86_64-musl",
+)
+
+platform_binary_tar(
+    name = "demo_server_linux_aarch64",
+    binary = "//rust_example/cmd:demo_server",
+    platform = "//:linux-aarch64",
+)
+
+platform_binary_tar(
+    name = "demo_server_linux_aarch64_musl",
+    binary = "//rust_example/cmd:demo_server",
+    platform = "//:linux-aarch64-musl",
+)
+
+# Container images for each platform
+# Note: We use explicit platform-specific base images to ensure the correct
+# architecture is used, regardless of the host platform.
+
+# Linux x86_64 with glibc
+oci_image(
+    name = "image_linux_x86_64",
+    base = "@distroless_cc_linux_amd64",
+    entrypoint = ["/demo_server"],
+    exposed_ports = ["8080/tcp"],
+    tars = [":demo_server_linux_x86_64"],
+)
+
+# Linux x86_64 with musl (Alpine)
+oci_image(
+    name = "image_linux_x86_64_musl",
+    base = "@alpine_linux_amd64",
+    entrypoint = ["/demo_server"],
+    exposed_ports = ["8080/tcp"],
+    tars = [":demo_server_linux_x86_64_musl"],
+)
+
+# Linux aarch64 with glibc
+oci_image(
+    name = "image_linux_aarch64",
+    base = "@distroless_cc_linux_arm64_v8",
+    entrypoint = ["/demo_server"],
+    exposed_ports = ["8080/tcp"],
+    tars = [":demo_server_linux_aarch64"],
+)
+
+# Linux aarch64 with musl (Alpine)
+oci_image(
+    name = "image_linux_aarch64_musl",
+    base = "@alpine_linux_arm64_v8",
+    entrypoint = ["/demo_server"],
+    exposed_ports = ["8080/tcp"],
+    tars = [":demo_server_linux_aarch64_musl"],
+)
+
+# Create tarballs for Docker loading
+oci_load(
+    name = "tarball_linux_x86_64",
+    image = ":image_linux_x86_64",
+    repo_tags = ["demo-server:linux-x86_64-glibc"],
+)
+
+oci_load(
+    name = "tarball_linux_x86_64_musl",
+    image = ":image_linux_x86_64_musl",
+    repo_tags = ["demo-server:linux-x86_64-musl"],
+)
+
+oci_load(
+    name = "tarball_linux_aarch64",
+    image = ":image_linux_aarch64",
+    repo_tags = ["demo-server:linux-aarch64-glibc"],
+)
+
+oci_load(
+    name = "tarball_linux_aarch64_musl",
+    image = ":image_linux_aarch64_musl",
+    repo_tags = ["demo-server:linux-aarch64-musl"],
+)
+
+# Convenience target to build all containers
+multirun(
+    name = "build_all",
+    commands = [
+        ":tarball_linux_x86_64",
+        ":tarball_linux_x86_64_musl",
+        ":tarball_linux_aarch64",
+        ":tarball_linux_aarch64_musl",
+    ],
+)
+
+# Convenience aliases for common operations
+alias(
+    name = "x86_64",
+    actual = ":tarball_linux_x86_64",
+)
+
+alias(
+    name = "x86_64_musl",
+    actual = ":tarball_linux_x86_64_musl",
+)
+
+alias(
+    name = "aarch64",
+    actual = ":tarball_linux_aarch64",
+)
+
+alias(
+    name = "aarch64_musl",
+    actual = ":tarball_linux_aarch64_musl",
+)

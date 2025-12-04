@@ -36,3 +36,46 @@ alias(
     actual = "@rules_rust//tools/rust_analyzer:gen_rust_project",
     tags = ["manual"],
 )
+
+platform(
+    name = "linux-aarch64",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
+)
+
+platform(
+    name = "linux-x86_64",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+)
+
+platform(
+    name = "darwin-aarch64",
+    constraint_values = [
+        "@platforms//os:macos",
+        "@platforms//cpu:arm64",
+    ],
+)
+
+# Musl platforms for static binary builds
+platform(
+    name = "linux-x86_64-musl",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+        "//tools/constraints:musl",
+    ],
+)
+
+platform(
+    name = "linux-aarch64-musl",
+    constraint_values = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+        "//tools/constraints:musl",
+    ],
+)

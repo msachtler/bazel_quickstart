@@ -1,0 +1,87 @@
+"""Tests for cross-compiled container images."""
+
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+# Test for Linux x86_64 with glibc
+sh_test(
+    name = "test_linux_x86_64",
+    srcs = ["container_test.sh"],
+    args = [
+        "$(location //rust_example/containers:tarball_linux_x86_64)",
+        "demo-server:linux-x86_64-glibc",
+        "linux/amd64",
+    ],
+    data = ["//rust_example/containers:tarball_linux_x86_64"],
+    tags = [
+        "exclusive",
+        "manual",
+        "requires-docker",
+    ],
+    local = True,
+)
+
+# Test for Linux x86_64 with musl
+sh_test(
+    name = "test_linux_x86_64_musl",
+    srcs = ["container_test.sh"],
+    args = [
+        "$(location //rust_example/containers:tarball_linux_x86_64_musl)",
+        "demo-server:linux-x86_64-musl",
+        "linux/amd64",
+    ],
+    data = ["//rust_example/containers:tarball_linux_x86_64_musl"],
+    tags = [
+        "exclusive",
+        "manual",
+        "requires-docker",
+    ],
+    local = True,
+)
+
+# Test for Linux aarch64 with glibc
+sh_test(
+    name = "test_linux_aarch64",
+    srcs = ["container_test.sh"],
+    args = [
+        "$(location //rust_example/containers:tarball_linux_aarch64)",
+        "demo-server:linux-aarch64-glibc",
+        "linux/arm64",
+    ],
+    data = ["//rust_example/containers:tarball_linux_aarch64"],
+    tags = [
+        "exclusive",
+        "manual",
+        "requires-docker",
+    ],
+    local = True,
+)
+
+# Test for Linux aarch64 with musl
+sh_test(
+    name = "test_linux_aarch64_musl",
+    srcs = ["container_test.sh"],
+    args = [
+        "$(location //rust_example/containers:tarball_linux_aarch64_musl)",
+        "demo-server:linux-aarch64-musl",
+        "linux/arm64",
+    ],
+    data = ["//rust_example/containers:tarball_linux_aarch64_musl"],
+    tags = [
+        "exclusive",
+        "manual",
+        "requires-docker",
+    ],
+    local = True,
+)
+
+# Test suite to run all container tests
+test_suite(
+    name = "all_container_tests",
+    tags = ["manual"],
+    tests = [
+        ":test_linux_aarch64",
+        ":test_linux_aarch64_musl",
+        ":test_linux_x86_64",
+        ":test_linux_x86_64_musl",
+    ],
+)

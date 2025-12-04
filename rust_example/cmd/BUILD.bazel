@@ -8,6 +8,7 @@ alias(
 
 rust_binary(
     name = "demo_server",
+    visibility = ["//rust_example:__subpackages__"],
     proc_macro_deps = [
         "//rust_example/macros",
     ],

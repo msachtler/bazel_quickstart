@@ -26,23 +26,136 @@ bazel_dep(
 )
 
 ###############################################################################
-# C++
+# Container Support
+###############################################################################
+bazel_dep(name = "rules_oci", version = "2.0.0")
+bazel_dep(name = "aspect_bazel_lib", version = "2.7.2")
+
+oci = use_extension("@rules_oci//oci:extensions.bzl", "oci")
+
+# Pull distroless base images for glibc variants (multi-arch support)
+oci.pull(
+    name = "distroless_cc",
+    # Latest multi-arch digest
+    digest = "sha256:3b75fdd33932d16e53a461277becf57c4f815c6cee5f6bc8f52457c095e004c8",
+    image = "gcr.io/distroless/cc-debian12",
+    platforms = [
+        "linux/amd64",
+        "linux/arm64/v8",
+    ],
+)
+
+# Pull distroless static base for musl variants (multi-arch support)
+oci.pull(
+    name = "distroless_static",
+    digest = "sha256:ce46866b3a5170db3b49364900fb3168dc0833dfb46c26da5c77f22abb01d8c3",
+    image = "gcr.io/distroless/static",
+    platforms = [
+        "linux/amd64",
+        "linux/arm64/v8",
+    ],
+)
+
+# Pull Alpine base images for musl variants (multi-arch support)
+oci.pull(
+    name = "alpine",
+    digest = "sha256:a8560b36e8b8210634f77d9f7f9efd7ffa463e380b75e2e74aff4511df3ef88c",
+    image = "docker.io/library/alpine",
+    platforms = [
+        "linux/amd64",
+        "linux/arm64/v8",
+    ],
+)
+use_repo(oci, "alpine", "alpine_linux_amd64", "alpine_linux_arm64_v8", "distroless_cc", "distroless_cc_linux_amd64", "distroless_cc_linux_arm64_v8", "distroless_static", "distroless_static_linux_amd64", "distroless_static_linux_arm64_v8")
+
+###############################################################################
+# Sysroots
+###############################################################################
+
+# WHY THESE SYSROOTS:
+# Cross-compiling with LLVM/Clang requires a sysroot containing system headers
+# and libraries for the target platform. These are pre-built Debian sysroots
+# maintained by the Chromium project, providing hermetic builds independent of
+# host system libraries.
+#
+# COMPATIBILITY:
+#   ✓ gcr.io/distroless/base-debian12 (glibc-based distroless images)
+#   ✓ Standard Debian 12 (Bookworm) containers
+#   ✓ Ubuntu containers with compatible glibc versions
+#   ✗ Alpine Linux (uses musl libc, not glibc - requires separate musl sysroot)
+#   ✗ RHEL/CentOS (may have glibc version mismatches)
+#
+# GLIBC VERSION CONSIDERATIONS:
+# Distroless images ship specific glibc versions. The sysroot's glibc must be
+# <= the target container's glibc, or you'll see errors like:
+#   "GLIBC_2.XX not found (required by /app)"
+# Use debian12/bookworm sysroots for -debian12 distroless images.
+#
+# CHECKING FOR UPDATES:
+# Chromium periodically rebuilds sysroots for security fixes. To find new versions:
+#   1. Check: https://chromium.googlesource.com/chromium/src/+/HEAD/build/linux/sysroot_scripts/sysroots.json
+#   2. Look for Sha256Sum and URL for your target (bullseye/bookworm, amd64/arm64)
+#   3. URLs follow pattern: https://commondatastorage.googleapis.com/chrome-linux-sysroot/toolchain/<SHA>/<filename>.tar.xz
+#
+# =============================================================================
+
+# INTEL/AMD64 Sysroot. LastModified: 2024-04-26T19:15
+# https://commondatastorage.googleapis.com/chrome-linux-sysroot/
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+http_archive(
+    name = "sysroot_linux_x64",
+    build_file = "//tools/sysroot:BUILD.bazel",
+    sha256 = "5df5be9357b425cdd70d92d4697d07e7d55d7a923f037c22dc80a78e85842d2c",
+    urls = ["https://commondatastorage.googleapis.com/chrome-linux-sysroot/toolchain/4f611ec025be98214164d4bf9fbe8843f58533f7/debian_bullseye_amd64_sysroot.tar.xz"],
+)
+
+# ARM 64 Sysroot. LastModified: 2024-04-26T18:33
+# https://commondatastorage.googleapis.com/chrome-linux-sysroot/
+http_archive(
+    name = "sysroot_linux_aarch64",
+    build_file = "//tools/sysroot:BUILD.bazel",
+    sha256 = "d303cf3faf7804c9dd24c9b6b167d0345d41d7fe4bfb7d34add3ab342f6a236c",
+    urls = ["https://commondatastorage.googleapis.com/chrome-linux-sysroot/toolchain/906cc7c6bf47d4bd969a3221fc0602c6b3153caa/debian_bullseye_arm64_sysroot.tar.xz"],
+)
+
+###############################################################################
+# C++ and Cross-compilation Toolchains
 ###############################################################################
 bazel_dep(name = "toolchains_llvm", version = "1.4.0")
+bazel_dep(name = "toolchains_musl", version = "0.1.27")
 
-# Configure and register the toolchain.
+# Configure LLVM toolchain for glibc targets
 llvm = use_extension("@toolchains_llvm//toolchain/extensions:llvm.bzl", "llvm")
 llvm.toolchain(
-    llvm_versions = {
-        "": "20.1.1",
-        # 15.0.7 is the last version that publishes a darwin-x86_64 toolchain.
-        "darwin-x86_64": "15.0.7",
-    },
+    llvm_version = "20.1.1",
+)
+llvm.sysroot(
+    name = "llvm_toolchain",
+    label = "@sysroot_linux_x64//:sysroot",
+    targets = ["linux-x86_64"],
+)
+llvm.sysroot(
+    name = "llvm_toolchain",
+    label = "@sysroot_linux_aarch64//:sysroot",
+    targets = ["linux-aarch64"],
 )
 use_repo(llvm, "llvm_toolchain")
 use_repo(llvm, "llvm_toolchain_llvm")
 
-register_toolchains("@llvm_toolchain//:all")
+# Configure musl toolchain for musl targets
+toolchains_musl = use_extension("@toolchains_musl//:toolchains_musl.bzl", "toolchains_musl")
+toolchains_musl.config(
+    #    extra_exec_compatible_with = ["//tools/constraint:label"],
+    extra_target_compatible_with = ["//tools/constraints:musl"],
+    #    target_settings = ["//some/starlark/build/setting:label"],
+)
+
+# Register toolchains - musl first for musl targets, then LLVM for glibc targets
+register_toolchains(
+    "@toolchains_musl//:all",
+    "@llvm_toolchain//:all",
+)
 
 ###############################################################################
 # Rust
@@ -59,6 +172,220 @@ rust.toolchain(
     edition = RUST_EDITION,
     versions = [RUST_VERSION],
 )
+
+# =============================================================================
+# Rust Repository Sets for Cross-Compilation
+# =============================================================================
+# These repository_set calls configure the Rust toolchains with proper
+# target_compatible_with constraints so that the correct Rust target triple
+# is selected based on the platform constraints (including musl vs glibc).
+#
+# Each exec_triple (host platform) needs repository_set entries for each
+# target_triple it can build for. The first call for each exec_triple needs
+# all attributes; subsequent calls only need name, target_triple, and
+# target_compatible_with.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Linux x86_64 host (exec_triple = x86_64-unknown-linux-gnu)
+# -----------------------------------------------------------------------------
+# Linux x86_64 glibc target
+rust.repository_set(
+    name = "rust_linux_x86_64",
+    edition = RUST_EDITION,
+    exec_triple = "x86_64-unknown-linux-gnu",
+    target_compatible_with = [
+        "//tools/constraints:glibc",
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    target_triple = "x86_64-unknown-linux-gnu",
+    versions = [RUST_VERSION],
+)
+
+# Linux x86_64 musl target
+rust.repository_set(
+    name = "rust_linux_x86_64",
+    target_compatible_with = [
+        "//tools/constraints:musl",
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    target_triple = "x86_64-unknown-linux-musl",
+)
+
+# Linux aarch64 glibc target (cross-compile from x86_64)
+rust.repository_set(
+    name = "rust_linux_x86_64",
+    target_compatible_with = [
+        "//tools/constraints:glibc",
+        "@platforms//cpu:aarch64",
+        "@platforms//os:linux",
+    ],
+    target_triple = "aarch64-unknown-linux-gnu",
+)
+
+# Linux aarch64 musl target (cross-compile from x86_64)
+rust.repository_set(
+    name = "rust_linux_x86_64",
+    target_compatible_with = [
+        "//tools/constraints:musl",
+        "@platforms//cpu:aarch64",
+        "@platforms//os:linux",
+    ],
+    target_triple = "aarch64-unknown-linux-musl",
+)
+
+# -----------------------------------------------------------------------------
+# Linux aarch64 host (exec_triple = aarch64-unknown-linux-gnu)
+# -----------------------------------------------------------------------------
+# Linux aarch64 glibc target
+rust.repository_set(
+    name = "rust_linux_aarch64",
+    edition = RUST_EDITION,
+    exec_triple = "aarch64-unknown-linux-gnu",
+    target_compatible_with = [
+        "//tools/constraints:glibc",
+        "@platforms//cpu:aarch64",
+        "@platforms//os:linux",
+    ],
+    target_triple = "aarch64-unknown-linux-gnu",
+    versions = [RUST_VERSION],
+)
+
+# Linux aarch64 musl target
+rust.repository_set(
+    name = "rust_linux_aarch64",
+    target_compatible_with = [
+        "//tools/constraints:musl",
+        "@platforms//cpu:aarch64",
+        "@platforms//os:linux",
+    ],
+    target_triple = "aarch64-unknown-linux-musl",
+)
+
+# Linux x86_64 glibc target (cross-compile from aarch64)
+rust.repository_set(
+    name = "rust_linux_aarch64",
+    target_compatible_with = [
+        "//tools/constraints:glibc",
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    target_triple = "x86_64-unknown-linux-gnu",
+)
+
+# Linux x86_64 musl target (cross-compile from aarch64)
+rust.repository_set(
+    name = "rust_linux_aarch64",
+    target_compatible_with = [
+        "//tools/constraints:musl",
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    target_triple = "x86_64-unknown-linux-musl",
+)
+
+# -----------------------------------------------------------------------------
+# macOS x86_64 host (exec_triple = x86_64-apple-darwin)
+# -----------------------------------------------------------------------------
+# Linux x86_64 glibc target (cross-compile from macOS x86_64)
+rust.repository_set(
+    name = "rust_darwin_x86_64",
+    edition = RUST_EDITION,
+    exec_triple = "x86_64-apple-darwin",
+    target_compatible_with = [
+        "//tools/constraints:glibc",
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    target_triple = "x86_64-unknown-linux-gnu",
+    versions = [RUST_VERSION],
+)
+
+# Linux x86_64 musl target (cross-compile from macOS x86_64)
+rust.repository_set(
+    name = "rust_darwin_x86_64",
+    target_compatible_with = [
+        "//tools/constraints:musl",
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    target_triple = "x86_64-unknown-linux-musl",
+)
+
+# Linux aarch64 glibc target (cross-compile from macOS x86_64)
+rust.repository_set(
+    name = "rust_darwin_x86_64",
+    target_compatible_with = [
+        "//tools/constraints:glibc",
+        "@platforms//cpu:aarch64",
+        "@platforms//os:linux",
+    ],
+    target_triple = "aarch64-unknown-linux-gnu",
+)
+
+# Linux aarch64 musl target (cross-compile from macOS x86_64)
+rust.repository_set(
+    name = "rust_darwin_x86_64",
+    target_compatible_with = [
+        "//tools/constraints:musl",
+        "@platforms//cpu:aarch64",
+        "@platforms//os:linux",
+    ],
+    target_triple = "aarch64-unknown-linux-musl",
+)
+
+# -----------------------------------------------------------------------------
+# macOS aarch64 host (exec_triple = aarch64-apple-darwin)
+# -----------------------------------------------------------------------------
+# Linux x86_64 glibc target (cross-compile from macOS aarch64)
+rust.repository_set(
+    name = "rust_darwin_aarch64",
+    edition = RUST_EDITION,
+    exec_triple = "aarch64-apple-darwin",
+    target_compatible_with = [
+        "//tools/constraints:glibc",
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    target_triple = "x86_64-unknown-linux-gnu",
+    versions = [RUST_VERSION],
+)
+
+# Linux x86_64 musl target (cross-compile from macOS aarch64)
+rust.repository_set(
+    name = "rust_darwin_aarch64",
+    target_compatible_with = [
+        "//tools/constraints:musl",
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    target_triple = "x86_64-unknown-linux-musl",
+)
+
+# Linux aarch64 glibc target (cross-compile from macOS aarch64)
+rust.repository_set(
+    name = "rust_darwin_aarch64",
+    target_compatible_with = [
+        "//tools/constraints:glibc",
+        "@platforms//cpu:aarch64",
+        "@platforms//os:linux",
+    ],
+    target_triple = "aarch64-unknown-linux-gnu",
+)
+
+# Linux aarch64 musl target (cross-compile from macOS aarch64)
+rust.repository_set(
+    name = "rust_darwin_aarch64",
+    target_compatible_with = [
+        "//tools/constraints:musl",
+        "@platforms//cpu:aarch64",
+        "@platforms//os:linux",
+    ],
+    target_triple = "aarch64-unknown-linux-musl",
+)
+
 use_repo(rust, "rust_toolchains")
 
 register_toolchains("@rust_toolchains//:all")
