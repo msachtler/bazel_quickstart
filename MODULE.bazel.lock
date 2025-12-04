@@ -6875,7 +6875,7 @@
     "@@toolchains_llvm+//toolchain/extensions:llvm.bzl%llvm": {
       "general": {
         "bzlTransitiveDigest": "CCMLMoMF2hiLRLqzSMKOPV6DCi7WO5MARAn9FYv+kQs=",
-        "usagesDigest": "soMLdBxR3m4xqrRLmo4lrEC9UNj/t7hyPrd6F1GzIuo=",
+        "usagesDigest": "I7GEXFUjq1MNJoyURzORx2J2dEiVkrYbsB6+EHO0HzU=",
         "recordedFileInputs": {},
         "recordedDirentsInputs": {},
         "envVariables": {},
@@ -6926,11 +6926,24 @@
               "target_settings": {},
               "unfiltered_compile_flags": {},
               "toolchain_roots": {},
-              "sysroot": {}
+              "sysroot": {
+                "linux-x86_64": "'@@+_repo_rules+sysroot_linux_x64//:sysroot'",
+                "linux-aarch64": "'@@+_repo_rules+sysroot_linux_aarch64//:sysroot'"
+              }
             }
           }
         },
         "recordedRepoMappingEntries": [
+          [
+            "",
+            "sysroot_linux_aarch64",
+            "+_repo_rules+sysroot_linux_aarch64"
+          ],
+          [
+            "",
+            "sysroot_linux_x64",
+            "+_repo_rules+sysroot_linux_x64"
+          ],
           [
             "toolchains_llvm+",
             "bazel_skylib",

@@ -45,12 +45,14 @@ build:lint --config=clippy
 
 # Linux x86_64 with glibc (default libc)
 build:linux-x86_64 --platforms=//:linux-x86_64
+build:linux-x86_64 --linkopt=-Wl,--dynamic-linker=/lib64/ld-linux-x86-64.so.2
 
 # Linux x86_64 with musl (static binary)
 build:linux-x86_64-musl --platforms=//:linux-x86_64-musl
 
 # Linux aarch64 with glibc (default libc)
 build:linux-aarch64 --platforms=//:linux-aarch64
+build:linux-aarch64 --linkopt=-Wl,--dynamic-linker=/lib/ld-linux-aarch64.so.1
 
 # Linux aarch64 with musl (static binary)
 build:linux-aarch64-musl --platforms=//:linux-aarch64-musl
@@ -61,3 +63,7 @@ build:darwin-aarch64 --platforms=//:darwin-aarch64
 build:static --linkopt=-static
 build:static --linkopt=-no-pie
 build:static --@rules_rust//rust/settings:extra_rustc_flags="-Ctarget-feature=+crt-static"
+
+
+test --test_timeout=10
+test --test_output=streamed
